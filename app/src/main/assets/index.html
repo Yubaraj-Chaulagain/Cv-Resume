@@ -623,6 +623,74 @@ function escapeHTML(str){
 
 
 /* =====================================================
+   OFFLINE WORK DESCRIPTION LIBRARY + AUTO CV CONTENT
+   Fully local: no API, internet, or paid service required.
+===================================================== */
+const offlineJobLibrary = {
+  "Mason": ["Bricklaying and block work","Wall plastering and finishing","Cement and mortar preparation","Floor and wall tile installation","Marble fixing and polishing","Concrete pouring and surface finishing","Wall repair and crack filling","Floor screeding and leveling","Waterproofing and grouting work","Construction measurements and material handling"],
+  "Carpenter": ["Wood cutting, measuring and shaping","Door and window frame installation","Furniture making and assembly","Kitchen cabinet and wardrobe installation","Wood sanding and polishing","Wooden flooring and partition installation","Hinges, locks and hardware fixing","Furniture repair and maintenance","Plywood and laminate installation","Carpentry tools and workshop operation"],
+  "Cleaner": ["Office and residential cleaning","Floor sweeping, mopping and polishing","Bathroom and washroom sanitizing","Window and glass cleaning","Dusting and furniture cleaning","Waste collection and segregation","Carpet vacuuming and upholstery cleaning","Deep cleaning and disinfection","Cleaning equipment and chemical handling","Housekeeping and hygiene maintenance"],
+  "Driver": ["Safe company vehicle operation","Staff and passenger transportation","Goods collection and delivery","Daily vehicle inspection and maintenance checks","Route planning and GPS navigation","Trip sheets and delivery records","Loading and unloading assistance","Fuel and vehicle cleanliness monitoring","Traffic law and defensive driving compliance","Customer pickup and drop-off coordination"],
+  "Food Packaging": ["Food product sorting and grading","Food weighing and portioning","Food packing and tray filling","Package sealing and wrapping","Product labeling and date coding","Expiry date and batch number checking","Food quality and hygiene inspection","Carton packing and box sealing","Packing machine and conveyor operation","Finished food product handling and storage"],
+  "Plastic Packaging": ["Plastic product sorting and inspection","Plastic bag, bottle and container packing","Heat sealing and shrink wrapping","Product labeling and barcode application","Packaging machine operation","Plastic film and raw material handling","Defective product separation","Carton packing and pallet stacking","Production quantity and weight checking","Finished goods handling and dispatch support"],
+  "Steel Fixer": ["Rebar cutting and bending","Steel bar tying with binding wire","Column and beam reinforcement fixing","Slab and foundation reinforcement","Stirrup and reinforcement cage preparation","Rebar measurement and spacing","Steel mesh and support installation","Cover block and spacer placement","Reinforcement drawing assistance","Steel material handling and safety checks"],
+  "Helper / General Labour": ["Loading and unloading materials","Construction site preparation and cleaning","Carrying and arranging tools and materials","Cement, sand and aggregate handling","Assisting masons and skilled tradespeople","Concrete pouring assistance","Warehouse and stock handling","Production and packaging line support","Waste collection and work area cleaning","Following supervisor instructions and site safety"],
+  "Supermarket Worker": ["Shelf stocking and product arrangement","Customer service and product guidance","Barcode scanning and POS assistance","Cash counter and payment support","Stock counting and inventory checking","Expiry date checking and stock rotation","Receiving and arranging deliveries","Grocery packing and trolley management","Price tag and promotional display setup","Store cleanliness and aisle maintenance"],
+  "Foreman": ["Daily workforce planning and task allocation","Supervising construction or production activities","Preparing daily work schedules and targets","Monitoring work quality and productivity","Coordinating materials, tools and equipment","Reading drawings and explaining work instructions","Checking attendance and workforce discipline","Conducting toolbox talks and safety briefings","Reporting daily progress to site management","Coordinating with engineers, subcontractors and clients"] ,
+  "Chargehand": ["Distributing daily tasks to work crew","Leading workers during site activities","Checking tools and materials before work","Explaining drawings and job instructions","Monitoring workmanship and task completion","Maintaining housekeeping in work areas","Ensuring PPE and safety rule compliance","Reporting manpower and material requirements","Coordinating work sequence with foreman","Guiding new workers and supporting teamwork"]
+};
+const jobSkillMap = {
+  "Mason": ["Bricklaying","Block Work","Plastering","Tiling","Marble Fixing","Concrete Finishing","Measurements","Masonry Tools","Material Handling","Site Safety"],
+  "Carpenter": ["Woodworking","Furniture Assembly","Wood Cutting","Measuring","Door Installation","Cabinet Fitting","Sanding and Polishing","Hand and Power Tools","Repair Skills","Safety Awareness"],
+  "Cleaner": ["Housekeeping","Deep Cleaning","Sanitization","Floor Care","Waste Management","Chemical Handling","Vacuum Operation","Time Management","Attention to Detail","Hygiene Standards"],
+  "Driver": ["Safe Driving","Route Planning","GPS Navigation","Vehicle Inspection","Delivery Coordination","Defensive Driving","Customer Service","Trip Reporting","Time Management","Traffic Rule Compliance"],
+  "Food Packaging": ["Food Packing","Sorting and Grading","Weight Checking","Labeling","Date Coding","Sealing","Quality Inspection","Hygiene Practices","Machine Operation","Teamwork"],
+  "Plastic Packaging": ["Product Packing","Heat Sealing","Shrink Wrapping","Labeling","Quality Inspection","Machine Operation","Material Handling","Stock Arrangement","Counting","Workplace Safety"],
+  "Steel Fixer": ["Rebar Cutting","Rebar Bending","Steel Tying","Reinforcement Fixing","Drawing Interpretation","Measurement","Binding Wire Work","Material Handling","Team Coordination","Construction Safety"],
+  "Helper / General Labour": ["Loading and Unloading","Material Handling","Site Preparation","Cleaning","Tool Handling","Manual Handling","Teamwork","Following Instructions","Time Management","Safety Awareness"],
+  "Supermarket Worker": ["Customer Service","Shelf Stocking","POS Assistance","Cash Handling","Stock Counting","FIFO Stock Rotation","Product Display","Barcode Scanning","Grocery Packing","Store Housekeeping"],
+  "Foreman": ["Workforce Supervision","Manpower Planning","Task Allocation","Daily Work Scheduling","Quality Control","Progress Reporting","Material Coordination","Drawing Interpretation","Safety Management","Team Leadership"],
+  "Chargehand": ["Crew Supervision","Task Distribution","Work Coordination","Toolbox Talks","Workmanship Checking","Material Requests","Safety Compliance","Housekeeping","Worker Guidance","Progress Reporting"]
+};
+function getFortyDescriptions(category) {
+  const tasks = offlineJobLibrary[category] || [];
+  const forms = ["Performed ","Responsible for ","Assisted with ","Handled "];
+  return tasks.flatMap(task => forms.map(form => form + task.charAt(0).toLowerCase() + task.slice(1) + "."));
+}
+function populateWorkDescriptions(index) {
+  const category = document.getElementById(`jobCategory${index}`)?.value || "";
+  const box = document.getElementById(`jobDescChoices${index}`);
+  if (!box) return;
+  box.innerHTML = "";
+  if (!category) { box.innerHTML = '<small>Select a job category to view 40 descriptions.</small>'; return; }
+  const items = getFortyDescriptions(category);
+  box.innerHTML = items.map((item, n) => `<label class="job-desc-option" style="display:block;margin:5px 0;font-size:13px"><input type="checkbox" class="job-desc-check-${index}" value="${escapeHTML(item)}"> ${n+1}. ${escapeHTML(item)}</label>`).join("");
+}
+function generateWorkContent(index) {
+  const category = document.getElementById(`jobCategory${index}`)?.value || "";
+  const selected = [...document.querySelectorAll(`.job-desc-check-${index}:checked`)].map(x => x.value);
+  if (!category) { alert("Please select a job category first."); return; }
+  if (!selected.length) { alert("Please select at least one work description."); return; }
+  const desc = document.getElementById(`desc${index}`);
+  if (desc) desc.value = selected.join("\n");
+  const jobTitle = document.getElementById(`job${index}`);
+  if (jobTitle && !jobTitle.value.trim()) jobTitle.value = category;
+  const skills = jobSkillMap[category] || [];
+  const currentSkills = document.getElementById("skills");
+  const mergedSkills = [...new Set((currentSkills.value || "").split(/[\n,]+/).map(x=>x.trim()).filter(Boolean).concat(skills))];
+  currentSkills.value = mergedSkills.join("\n");
+  const responsibilityText = selected.map(x => x.replace(/^(Performed|Responsible for|Assisted with|Handled) /, "")).join("\n");
+  const resp = document.getElementById("Responsbiliti");
+  const prior = (resp.value || "").trim();
+  resp.value = [...new Set((prior ? prior.split("\n") : []).concat(responsibilityText.split("\n")))].join("\n");
+  const summary = document.getElementById("summary");
+  const summaryLine = `Experienced ${category} with practical skills in ${skills.slice(0,5).join(", ")}. Able to complete assigned duties efficiently, maintain quality standards, follow workplace safety procedures and work effectively with a team.`;
+  if (!summary.value.trim()) summary.value = summaryLine;
+  else if (!summary.value.includes(`Experienced ${category}`)) summary.value += "\n" + summaryLine;
+  alert("Work description, skills, summary and responsibilities have been added. You can edit them anytime.");
+}
+
+/* =====================================================
    ADD WORK
 ===================================================== */
 
@@ -666,6 +734,16 @@ function addWork(){
             placeholder="Description"
             id="desc${workCount}">
         </textarea>
+
+        <label><b>Job Category (offline library)</b></label>
+        <select id="jobCategory${workCount}" onchange="populateWorkDescriptions(${workCount})">
+            <option value="">Select Job Category</option>
+            ${Object.keys(offlineJobLibrary).map(x => `<option value="${x}">${x}</option>`).join("")}
+        </select>
+        <div style="max-height:220px;overflow:auto;border:1px solid #ccc;border-radius:8px;padding:8px;margin:8px 0" id="jobDescChoices${workCount}">
+            <small>Select a job category to view 40 descriptions.</small>
+        </div>
+        <button type="button" onclick="generateWorkContent(${workCount})">Generate Summary + Skills + Responsibilities</button>
 
     `;
 
