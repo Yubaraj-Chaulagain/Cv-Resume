@@ -260,6 +260,13 @@ h1{
  body.print-resume #resumePDF { display:block!important; width:210mm!important; min-height:297mm!important; padding:12mm!important; margin:0!important; box-sizing:border-box!important; }
  body.print-resume #resumePDF * { -webkit-print-color-adjust:exact!important; print-color-adjust:exact!important; }
 }
+
+.app-action-bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 18px;padding:10px;background:#f1f5f9;border-radius:12px;position:sticky;top:0;z-index:20}
+.app-action{width:auto!important;flex:1 1 105px;min-height:42px;padding:10px 12px!important;border:0;border-radius:9px;color:#fff;font-weight:700;cursor:pointer}
+.refresh-action{background:#2563eb!important}.clear-action{background:#d97706!important}.close-action{background:#dc2626!important}
+.app-action:active{transform:scale(.98)}
+@media(max-width:480px){.app-action-bar{gap:6px;padding:8px}.app-action{font-size:13px;flex-basis:95px;padding:9px 6px!important}}
+
 </style>
 </head>
 
@@ -268,6 +275,12 @@ h1{
 <div class="form">
 
 <h2>Fill CV Details</h2>
+
+<div class="app-action-bar" role="group" aria-label="App controls">
+    <button type="button" class="app-action refresh-action" onclick="refreshApp()">↻ Refresh</button>
+    <button type="button" class="app-action clear-action" onclick="clearCurrentForm()">⌫ Clear Form</button>
+    <button type="button" class="app-action close-action" onclick="closeApp()">✕ Close App</button>
+</div>
 
 <button type="button" onclick="toggleDisplayZoom()">
     Enable / Disable Display Zoom
@@ -603,6 +616,58 @@ function setStatus(message){
         "statusBox"
     ).innerText = message;
 
+}
+
+
+/* =====================================================
+   APP ACTION BUTTONS: REFRESH / CLEAR / CLOSE
+===================================================== */
+function refreshApp(){
+    if(!confirm("Refresh the CV Builder? Your saved CV records will remain safe.")) return;
+    window.location.reload();
+}
+
+function clearCurrentForm(){
+    if(!confirm("Clear the current CV form and its draft? Saved Offline CVs and Google Sheet records will NOT be deleted.")) return;
+
+    const form = document.querySelector(".form");
+    if(form){
+        form.querySelectorAll("input, textarea, select").forEach(function(el){
+            if(el.type === "file") el.value = "";
+            else if(el.type === "checkbox" || el.type === "radio") el.checked = false;
+            else if(el.tagName === "SELECT") el.selectedIndex = 0;
+            else el.value = "";
+        });
+    }
+
+    const workContainer = document.getElementById("workContainer");
+    if(workContainer) workContainer.innerHTML = "";
+    workCount = 0;
+    editId = null;
+    ["cvPhoto"].forEach(function(id){
+        const img = document.getElementById(id);
+        if(img){ img.removeAttribute("src"); img.style.display = "none"; }
+    });
+    ["cvName","cvLocation","cvPhone","cvEmail","cvDob","cvgender","cvNationality","cvSummary","cvSkills","cvLang","cvWork","cvEdu","cvRespons"].forEach(function(id){
+        const el = document.getElementById(id);
+        if(el) el.innerHTML = id === "cvName" ? "Your Name" : "";
+    });
+    try{ localStorage.removeItem("draftCV"); }catch(e){ console.warn("Could not remove draft",e); }
+    if(typeof gen === "function") gen();
+    if(typeof setStatus === "function") setStatus("Current form cleared. Saved CV records are safe.");
+    window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function closeApp(){
+    if(!confirm("Close the CV Builder app? Make sure you have saved your work.")) return;
+    try{
+        if(window.AndroidBridge && typeof window.AndroidBridge.closeApp === "function"){
+            window.AndroidBridge.closeApp();
+            return;
+        }
+    }catch(e){ console.warn("Native close unavailable",e); }
+    setStatus("To close the website, use your browser's Back button or close the browser tab.");
+    try{ window.close(); }catch(e){}
 }
 
 
