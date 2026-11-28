@@ -26,6 +26,11 @@ class MainActivity : Activity() {
 
     inner class AndroidBridge {
         @JavascriptInterface
+        fun closeApp() {
+            runOnUiThread { finish() }
+        }
+
+        @JavascriptInterface
         fun sharePdf(base64Pdf: String, fileName: String, recipient: String, subject: String, body: String) {
             runOnUiThread {
                 try {
