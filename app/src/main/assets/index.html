@@ -201,7 +201,7 @@ h1{
 }
 
 #previewBox{
-    width:90%;
+    width: min(96%, 900px);
     max-width:900px;
     margin:40px auto;
     background:#fff;
@@ -258,15 +258,12 @@ h1{
  body.print-cv .form, body.print-resume .form, body.print-resume .cv, body.print-resume #previewModal { display:none!important; }
  body.print-cv .cv { display:flex!important; width:210mm!important; height:297mm!important; min-height:297mm!important; margin:0!important; box-shadow:none!important; border-radius:0!important; }
  body.print-resume #resumePDF { display:block!important; width:210mm!important; height:297mm!important; min-height:297mm!important; max-height:297mm!important; padding:0!important; margin:0!important; box-sizing:border-box!important; overflow:hidden!important; page-break-after:avoid!important; }
- body.print-resume #resumePDF .cv { display:flex!important; width:210mm!important; height:297mm!important; min-height:297mm!important; max-height:297mm!important; margin:0!important; overflow:hidden!important; box-shadow:none!important; border-radius:0!important; }
- body.print-resume #resumePDF .left { flex:0 0 35%!important; width:35%!important; padding:7mm!important; }
- body.print-resume #resumePDF .right { flex:0 0 65%!important; width:65%!important; padding:8mm!important; }
- body.print-resume #resumePDF .left p, body.print-resume #resumePDF .left h5 { font-size:9pt!important; line-height:1.45!important; }
- body.print-resume #resumePDF .right .section { margin-top:4mm!important; }
- body.print-resume #resumePDF #cvName { font-size:23pt!important; }
- body.print-resume #resumePDF .right .section h3 { font-size:10pt!important; padding:5px 8px!important; }
- body.print-resume #resumePDF #cvSummary, body.print-resume #resumePDF #cvEdu, body.print-resume #resumePDF #cvRespons, body.print-resume #resumePDF #cvWork, body.print-resume #resumePDF #cvSkills { font-size:9pt!important; line-height:1.45!important; }
- body.print-resume #resumePDF * { -webkit-print-color-adjust:exact!important; print-color-adjust:exact!important; }
+ /* Resume uses its own classic one-column A4 template. CV layout is not modified. */
+ body.print-resume #resumePDF .classic-resume { display:block!important; box-sizing:border-box!important; width:210mm!important; height:297mm!important; min-height:297mm!important; max-height:297mm!important; margin:0!important; overflow:hidden!important; box-shadow:none!important; border:0!important; page-break-after:avoid!important; break-after:avoid-page!important; -webkit-print-color-adjust:exact!important; print-color-adjust:exact!important; }
+ body.print-resume #resumePDF .classic-resume .classic-header { display:block!important; text-align:center!important; }
+ body.print-resume #resumePDF .classic-resume .classic-photo { display:block!important; margin-left:auto!important; margin-right:auto!important; object-fit:cover!important; }
+ body.print-resume #resumePDF .classic-resume .classic-section, body.print-resume #resumePDF .classic-resume .classic-job { break-inside:avoid!important; page-break-inside:avoid!important; }
+ body.print-resume #resumePDF .classic-resume * { -webkit-print-color-adjust:exact!important; print-color-adjust:exact!important; }
 }
 
 .app-action-bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 18px;padding:10px;background:#f1f5f9;border-radius:12px;position:sticky;top:0;z-index:20}
@@ -739,6 +736,39 @@ function populateWorkDescriptions(index) {
   const items = getFortyDescriptions(category);
   box.innerHTML = items.map((item, n) => `<label class="job-desc-option" style="display:block;margin:5px 0;font-size:13px"><input type="checkbox" class="job-desc-check-${index}" value="${escapeHTML(item)}"> ${n+1}. ${escapeHTML(item)}</label>`).join("");
 }
+function getAllTradeCategories() {
+  const values = [];
+  for (let i = 1; i <= workCount; i++) {
+    const category = (document.getElementById(`jobCategory${i}`)?.value || '').trim();
+    const title = (document.getElementById(`job${i}`)?.value || '').trim();
+    // Prefer the actual job title shown in Work History; fall back to the selected category.
+    const chosen = title || category;
+    if (chosen && !values.some(x => x.toLowerCase() === chosen.toLowerCase())) values.push(chosen);
+  }
+  return values;
+}
+function buildCombinedProfessionalSummary() {
+  const trades = getAllTradeCategories();
+  const skills = [...new Set((document.getElementById('skills')?.value || '').split(/[\n,]+/).map(x => x.trim()).filter(Boolean))];
+  const tradeText = trades.length ? trades.join(', ') : 'various work activities';
+  const skillText = skills.slice(0, 10).join(', ');
+  // Always return exactly one paragraph. Never append one generated paragraph per trade.
+  return `Hardworking and reliable professional with experience in ${tradeText}. Skilled in ${skillText || 'daily operations, quality work and material handling'}. Able to perform assigned duties efficiently, maintain quality standards, follow workplace safety procedures, solve practical problems and work effectively with a team.`.replace(/\s+/g, ' ').trim();
+}
+
+function getEffectiveProfessionalSummary() {
+  const input = document.getElementById('summary');
+  const current = (input?.value || '').trim();
+  // Older builds appended one auto-summary per trade. Replace that legacy format.
+  const isLegacyTradeSummary = /Experienced\s+.+?\s+with practical skills in/i.test(current);
+  const result = (!current || isLegacyTradeSummary)
+    ? buildCombinedProfessionalSummary()
+    : current.replace(/\s*\n+\s*/g, ' ').replace(/\s{2,}/g, ' ').trim();
+  if (input && result) input.value = result;
+  return result;
+}
+
+
 function generateWorkContent(index) {
   const category = document.getElementById(`jobCategory${index}`)?.value || "";
   const selected = [...document.querySelectorAll(`.job-desc-check-${index}:checked`)].map(x => x.value);
@@ -757,10 +787,9 @@ function generateWorkContent(index) {
   const prior = (resp.value || "").trim();
   resp.value = [...new Set((prior ? prior.split("\n") : []).concat(responsibilityText.split("\n")))].join("\n");
   const summary = document.getElementById("summary");
-  const summaryLine = `Experienced ${category} with practical skills in ${skills.slice(0,5).join(", ")}. Able to complete assigned duties efficiently, maintain quality standards, follow workplace safety procedures and work effectively with a team.`;
-  if (!summary.value.trim()) summary.value = summaryLine;
-  else if (!summary.value.includes(`Experienced ${category}`)) summary.value += "\n" + summaryLine;
-  alert("Work description, skills, summary and responsibilities have been added. You can edit them anytime.");
+  // Keep one combined paragraph for every trade entered in Work History.
+  summary.value = buildCombinedProfessionalSummary();
+  alert("Work description, combined professional summary, skills and responsibilities have been updated.");
 }
 
 /* =====================================================
@@ -1069,9 +1098,7 @@ function gen(){
         "cvSummary"
     ).innerHTML =
         escapeHTML(
-            document.getElementById(
-                "summary"
-            ).value
+            getEffectiveProfessionalSummary()
         ).replace(/\n/g,"<br>");
 
 
@@ -2970,338 +2997,130 @@ async function downloadPDF(){
 
 
 /* =====================================================
-   PROFESSIONAL RESUME
+   CLASSIC ONE-COLUMN PROFESSIONAL RESUME
+   Styled to match the supplied Jahir Alam reference.
 ===================================================== */
+function buildClassicResumeHTML(){
+    gen();
+    const val = id => (document.getElementById(id)?.value || '').trim();
+    const esc = value => escapeHTML(String(value || ''));
+    const name = val('name') || 'Your Name';
+    const location = val('location');
+    const phone = val('phone');
+    const email = val('email');
+    const photo = document.getElementById('cvPhoto');
+    const photoSrc = photo && photo.getAttribute('src') ? photo.getAttribute('src') : '';
+    const skills = val('skills').split(/\n|,/).map(x=>x.trim()).filter(Boolean);
+    const summaryInput = getEffectiveProfessionalSummary();
+    const tradeNames = [];
+    const workItems = [];
+    for(let i=1;i<=workCount;i++){
+        const job=val('job'+i), company=val('company'+i), start=val('start'+i), end=val('end'+i), address=val('address'+i), desc=val('desc'+i);
+        if(job || company || desc){
+            if(job && !tradeNames.some(x=>x.toLowerCase()===job.toLowerCase())) tradeNames.push(job);
+            workItems.push({job,company,start,end,address,desc});
+        }
+    }
+    const summary = (summaryInput ? summaryInput.replace(/\s*\n+\s*/g,' ').replace(/\s{2,}/g,' ').trim() : `${name} is a hardworking and motivated professional with experience in ${tradeNames.join(', ') || 'assigned work duties'}. Skilled in ${skills.join(', ') || 'daily work activities'}. A dedicated ${val('nationality') || 'professional'} worker with strong teamwork, communication and problem-solving abilities.`);
+    const education = val('education');
+    const responsibilities = val('Responsbiliti');
+    const workHTML = workItems.map(w=>`<div class="classic-job">
+        <div class="classic-job-title">${esc(w.job)}</div>
+        ${w.company ? `<div class="classic-company">${esc(w.company)}</div>`:''}
+        ${(w.start||w.end) ? `<div class="classic-meta">${esc(w.start)}${w.start&&w.end?' - ':''}${esc(w.end)}</div>`:''}
+        ${w.address ? `<div class="classic-meta">${esc(w.address)}</div>`:''}
+        ${w.desc ? `<div class="classic-desc">${esc(w.desc).replace(/\n/g,'<br>')}</div>`:''}
+    </div>`).join('');
+    const contact = [phone,email].filter(Boolean).map(esc).join(' | ');
+    return `<article class="classic-resume" id="classicResumePage">
+      <header class="classic-header">
+        ${photoSrc ? `<img class="classic-photo" src="${photoSrc}" alt="Profile photo">`:''}
+        <h1>${esc(name)}</h1>
+        ${contact ? `<div class="classic-contact">${contact}</div>`:''}
+        ${location ? `<div class="classic-location">${esc(location)}</div>`:''}
+      </header>
+      <div class="classic-rule"></div>
+      <section class="classic-section"><h2>Professional Summary</h2><p>${esc(summary).replace(/\n/g,'<br>')}</p></section>
+      ${skills.length ? `<section class="classic-section"><h2>Skills</h2><p class="classic-skills">${skills.map(esc).join(' - ')}</p></section>`:''}
+      ${workItems.length ? `<section class="classic-section"><h2>Work Experience</h2>${workHTML}</section>`:''}
+      ${education ? `<section class="classic-section"><h2>Education</h2><p>${esc(education).replace(/\n/g,'<br>')}</p></section>`:''}
+      ${responsibilities ? `<section class="classic-section"><h2>Responsibilities</h2><p>${esc(responsibilities).replace(/\n/g,'<br>')}</p></section>`:''}
+    </article>`;
+}
+
+function classicResumeStyles(){
+ return `<style>
+ .classic-resume{box-sizing:border-box;width:210mm;height:297mm;max-height:297mm;overflow:hidden;background:#fff;color:#222;padding:11mm 11mm 10mm;font-family:Arial,Helvetica,sans-serif;font-size:10pt;line-height:1.48}
+ .classic-header{text-align:center;padding:0;margin:0}.classic-photo{width:31mm;height:31mm;object-fit:cover;border-radius:50%;border:1.2mm solid #167d73;display:block;margin:0 auto 2mm}
+ .classic-header h1{font-size:21pt;line-height:1.15;color:#171717;margin:1mm 0 3mm;font-weight:700;letter-spacing:0}
+ .classic-contact,.classic-location{font-size:9pt;margin:1.5mm 0;color:#333}.classic-rule{height:0;border-top:.35mm solid #b8b8b8;margin:4mm 0 5mm}
+ .classic-section{margin:0 0 4mm;page-break-inside:avoid;break-inside:avoid}.classic-section h2{font-size:15pt;line-height:1.2;color:#167d73;margin:0 0 2.5mm;font-weight:700}.classic-section p{font-size:9.5pt;line-height:1.5;margin:0;text-align:justify;color:#292929}
+ .classic-skills{word-spacing:.3mm}.classic-job{margin:0 0 2.4mm;page-break-inside:avoid;break-inside:avoid}.classic-job-title{font-weight:700;font-size:9.5pt;margin-bottom:.5mm}.classic-company{font-size:9.3pt;margin-bottom:.5mm}.classic-meta{font-size:8pt;color:#555;margin-bottom:.5mm}.classic-desc{font-size:8.8pt;line-height:1.4;margin-top:.6mm}
+  .classic-resume.resume-fit-1{font-size:9.5pt;line-height:1.4;padding:9mm 10mm 8mm}.classic-resume.resume-fit-1 .classic-photo{width:27mm;height:27mm}.classic-resume.resume-fit-1 .classic-section{margin-bottom:3mm}.classic-resume.resume-fit-1 .classic-section h2{font-size:14pt;margin-bottom:2mm}.classic-resume.resume-fit-1 .classic-section p{font-size:9pt;line-height:1.38}.classic-resume.resume-fit-1 .classic-job{margin-bottom:1.7mm}.classic-resume.resume-fit-1 .classic-desc{font-size:8.2pt;line-height:1.3}
+  .classic-resume.resume-fit-2{font-size:9pt;line-height:1.3;padding:7mm 9mm 7mm}.classic-resume.resume-fit-2 .classic-header h1{font-size:19pt}.classic-resume.resume-fit-2 .classic-photo{width:24mm;height:24mm}.classic-resume.resume-fit-2 .classic-section{margin-bottom:2.3mm}.classic-resume.resume-fit-2 .classic-section h2{font-size:12.5pt;margin-bottom:1.5mm}.classic-resume.resume-fit-2 .classic-section p{font-size:8.3pt;line-height:1.3}.classic-resume.resume-fit-2 .classic-job{margin-bottom:1.2mm}.classic-resume.resume-fit-2 .classic-desc{font-size:7.6pt;line-height:1.22}
+  .classic-resume.resume-fit-3{font-size:8.2pt;line-height:1.22;padding:5mm 7mm}.classic-resume.resume-fit-3 .classic-header h1{font-size:17pt}.classic-resume.resume-fit-3 .classic-photo{width:20mm;height:20mm}.classic-resume.resume-fit-3 .classic-contact,.classic-resume.resume-fit-3 .classic-location{font-size:7.5pt;margin:.7mm 0}.classic-resume.resume-fit-3 .classic-section{margin-bottom:1.6mm}.classic-resume.resume-fit-3 .classic-section h2{font-size:11pt;margin-bottom:1mm}.classic-resume.resume-fit-3 .classic-section p{font-size:7.5pt;line-height:1.2}.classic-resume.resume-fit-3 .classic-job{margin-bottom:.8mm}.classic-resume.resume-fit-3 .classic-job-title{font-size:8pt}.classic-resume.resume-fit-3 .classic-company{font-size:7.8pt}.classic-resume.resume-fit-3 .classic-meta{font-size:6.8pt}.classic-resume.resume-fit-3 .classic-desc{font-size:7pt;line-height:1.15}
+  .classic-resume.resume-fit-4{font-size:7.5pt;line-height:1.15;padding:4mm 6mm}.classic-resume.resume-fit-4 .classic-header h1{font-size:15pt;margin-bottom:1mm}.classic-resume.resume-fit-4 .classic-photo{width:17mm;height:17mm}.classic-resume.resume-fit-4 .classic-contact,.classic-resume.resume-fit-4 .classic-location{font-size:6.8pt;margin:.4mm 0}.classic-resume.resume-fit-4 .classic-rule{margin:2mm 0 2.5mm}.classic-resume.resume-fit-4 .classic-section{margin-bottom:1mm}.classic-resume.resume-fit-4 .classic-section h2{font-size:9.5pt;margin-bottom:.7mm}.classic-resume.resume-fit-4 .classic-section p{font-size:6.8pt;line-height:1.12}.classic-resume.resume-fit-4 .classic-job{margin-bottom:.5mm}.classic-resume.resume-fit-4 .classic-job-title{font-size:7.2pt}.classic-resume.resume-fit-4 .classic-company{font-size:7pt}.classic-resume.resume-fit-4 .classic-meta{font-size:6.2pt}.classic-resume.resume-fit-4 .classic-desc{font-size:6.5pt;line-height:1.08}
+ @media screen{.classic-resume{margin:15px auto;box-shadow:0 1px 7px #bbb;max-width:100%;}}
+ @media print{@page{size:A4;margin:0}html,body{margin:0!important;padding:0!important;background:#fff!important}.classic-resume{display:block!important;box-sizing:border-box!important;width:210mm!important;height:297mm!important;min-height:297mm!important;max-height:297mm!important;margin:0!important;overflow:hidden!important;box-shadow:none!important;page-break-after:avoid!important;break-after:avoid-page!important;-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}}
+ </style>`;
+}
+
+function fitClassicResumePage(container) {
+    const page = container && (container.matches?.('.classic-resume') ? container : container.querySelector?.('.classic-resume'));
+    if (!page) return;
+    page.classList.remove('resume-fit-1','resume-fit-2','resume-fit-3','resume-fit-4');
+    const levels = ['resume-fit-1','resume-fit-2','resume-fit-3','resume-fit-4'];
+    const fits = () => page.scrollHeight <= page.clientHeight + 2;
+    for (const level of levels) {
+        if (fits()) break;
+        page.classList.add(level);
+    }
+}
 
 function generateResume(){
-
-    gen();
-
-
-    const jobs = [];
-
-
-    for(
-        let i=1;
-        i<=workCount;
-        i++
-    ){
-
-        const job =
-            document.getElementById(
-                "job"+i
-            )?.value || "";
-
-
-        if(job){
-
-            jobs.push(job);
-
-        }
-
-    }
-
-
-    const name =
-        document.getElementById(
-            "name"
-        ).value || "";
-
-
-    const nationality =
-        document.getElementById(
-            "nationality"
-        ).value || "";
-
-
-    const skills =
-        document.getElementById(
-            "skills"
-        ).value || "";
-
-
-    const education =
-        document.getElementById(
-            "education"
-        ).value || "";
-
-
-    const summary =
-        `${name} is a hardworking and motivated professional with experience as ${jobs.join(", ")}. Skilled in ${skills}. A dedicated ${nationality} worker with strong teamwork, communication and problem-solving abilities seeking career growth opportunities.`;
-
-
-    document.getElementById(
-        "cvName"
-    ).innerText =
-        name;
-
-
-    document.getElementById(
-        "cvSummary"
-    ).innerText =
-        summary;
-
-
-    document.getElementById(
-        "cvSkills"
-    ).innerText =
-        skills;
-
-
-    document.getElementById(
-        "cvEdu"
-    ).innerText =
-        education;
-
-
-    document.getElementById(
-        "cvRespons"
-    ).innerText =
-        "Responsible for daily work activities, maintaining safety, teamwork, and completing assigned tasks efficiently.";
-
-
-    let workHTML = "";
-
-
-    for(
-        let i=1;
-        i<=workCount;
-        i++
-    ){
-
-        const job =
-            document.getElementById(
-                "job"+i
-            )?.value || "";
-
-
-        const company =
-            document.getElementById(
-                "company"+i
-            )?.value || "";
-
-
-        if(
-            job ||
-            company
-        ){
-
-            workHTML += `
-
-                <p>
-
-                    <b>
-                        ${escapeHTML(job)}
-                    </b>
-
-                    -
-                    
-                    ${escapeHTML(company)}
-
-                </p>
-
-            `;
-
-        }
-
-    }
-
-
-    document.getElementById(
-        "cvWork"
-    ).innerHTML =
-        workHTML;
-
-
-    alert(
-        "Professional Resume Generated ✅"
-    );
-
+    const html = buildClassicResumeHTML();
+    const modal = document.getElementById('previewContent');
+    if(modal) { modal.innerHTML = classicResumeStyles()+html; fitClassicResumePage(modal); }
+    alert('Classic one-page Resume ready ✅');
 }
-
-
-/* =====================================================
-   DOWNLOAD PROFESSIONAL RESUME PDF
-===================================================== */
 
 async function downloadResumePDF(){
-
-    generateResume();
-    if (window.AndroidBridge && typeof window.AndroidBridge.printPdf === "function") {
-        const old = document.getElementById("resumePDF");
-        if (old) old.remove();
-        const node = document.createElement("div");
-        node.id = "resumePDF";
-        const cv = document.querySelector(".cv").cloneNode(true);
-        cv.style.cssText = "display:flex!important;width:210mm!important;height:297mm!important;min-height:297mm!important;margin:0!important;box-shadow:none!important;border-radius:0!important;overflow:hidden!important;flex:none!important;";
-        cv.querySelectorAll(".left,.right").forEach((el, i) => {
-            el.style.flex = i === 0 ? "0 0 35%" : "0 0 65%";
-            el.style.width = i === 0 ? "35%" : "65%";
-            el.style.minWidth = "0";
-        });
-        const photo = cv.querySelector("#cvPhoto");
-        if (photo && (!photo.getAttribute("src") || photo.getAttribute("src") === "")) photo.style.display = "none";
-        node.appendChild(cv);
-        document.body.appendChild(node);
-        document.body.classList.remove("print-cv");
-        document.body.classList.add("print-resume");
-        const n = (document.getElementById("name").value.trim() || "Resume").replace(/[\\/:*?"<>|]/g, "_");
-        window.AndroidBridge.printPdf(n + "_Resume.pdf");
+    const html = buildClassicResumeHTML();
+    const styles = classicResumeStyles();
+    const old = document.getElementById('resumePDF');
+    if(old) old.remove();
+    const node=document.createElement('div');
+    node.id='resumePDF';
+    node.innerHTML=styles+html;
+    node.style.cssText='position:relative;width:210mm;height:297mm;max-height:297mm;overflow:hidden;background:#fff;margin:0;padding:0;';
+    document.body.appendChild(node);
+    fitClassicResumePage(node);
+    if(window.AndroidBridge && typeof window.AndroidBridge.printPdf==='function'){
+        document.body.classList.remove('print-cv');
+        document.body.classList.add('print-resume');
+        const n=(document.getElementById('name').value.trim()||'Resume').replace(/[\\/:*?"<>|]/g,'_');
+        window.AndroidBridge.printPdf(n+'_Resume.pdf');
         return;
     }
-    if (!window.jspdf || !window.jspdf.jsPDF || typeof html2canvas !== "function") {
-        alert("PDF library load bhayena. Internet connection check garnuhos, ani feri try garnuhos.");
-        return;
+    if(!window.jspdf || !window.jspdf.jsPDF || typeof html2canvas!=='function'){
+        alert('PDF library load bhayena. Internet connection check garnuhos, ani feri try garnuhos.');
+        node.remove();return;
     }
-
-    const {
-        jsPDF
-    } =
-        window.jspdf;
-
-
-    const resumeHTML = `
-      <div id="resumePDF" style="width:794px;height:1123px;overflow:hidden;background:#fff;">
-        ${document.querySelector(".cv").outerHTML}
-      </div>
-    `;
-
-    const tempDiv =
-        document.createElement(
-            "div"
-        );
-
-
-    tempDiv.innerHTML =
-        resumeHTML;
-
-
-    document.body.appendChild(
-        tempDiv
-    );
-
-
-    const canvas =
-        await html2canvas(
-            document.getElementById(
-                "resumePDF"
-            ),
-            {
-                scale:2
-            }
-        );
-
-
-    const imgData =
-        canvas.toDataURL(
-            "image/png"
-        );
-
-
-    const pdf =
-        new jsPDF(
-            "p",
-            "mm",
-            "a4"
-        );
-
-
-    const imgWidth =
-        210;
-
-
-    const imgHeight =
-        canvas.height *
-        imgWidth /
-        canvas.width;
-
-
-    pdf.addImage(
-        imgData,
-        "PNG",
-        0,
-        0,
-        imgWidth,
-        imgHeight
-    );
-
-
-    let fileName =
-        document.getElementById(
-            "name"
-        ).value.trim();
-
-
-    if(
-        !fileName
-    ){
-
-        fileName =
-            "Resume";
-
-    }
-
-
-    fileName =
-        fileName.replace(
-            /[\\/:*?"<>|]/g,
-            "_"
-        );
-
-
-    pdf.save(
-        fileName +
-        "_Resume.pdf"
-    );
-
-
-    document.body.removeChild(
-        tempDiv
-    );
-
+    try{
+        const canvas=await html2canvas(node,{scale:2,backgroundColor:'#ffffff',useCORS:true});
+        const {jsPDF}=window.jspdf;const pdf=new jsPDF('p','mm','a4');
+        pdf.addImage(canvas.toDataURL('image/png'),'PNG',0,0,210,297);
+        const n=(document.getElementById('name').value.trim()||'Resume').replace(/[\\/:*?"<>|]/g,'_');
+        pdf.save(n+'_Resume.pdf');
+    } finally { node.remove(); }
 }
-
-
-/* =====================================================
-   PREVIEW
-===================================================== */
 
 function previewResume(){
-
-    gen();
-
-
-    const resumeHTML =
-        document.querySelector(
-            ".right"
-        ).innerHTML;
-
-
-    document.getElementById(
-        "previewContent"
-    ).innerHTML = `
-
-        <div
-        style="
-        width:100%;
-        padding:20px;
-        background:white;
-        ">
-
-            ${resumeHTML}
-
-        </div>
-
-    `;
-
-
-    document.getElementById(
-        "previewModal"
-    ).style.display =
-        "block";
-
+    const html=buildClassicResumeHTML();
+    document.getElementById('previewContent').innerHTML=classicResumeStyles()+html;
+    fitClassicResumePage(document.getElementById('previewContent'));
+    document.getElementById('previewModal').style.display='block';
 }
-
 
 function closePreview(){
 
