@@ -3,6 +3,19 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+// Read CI values safely. Defaults also allow local Android Studio builds.
+def ciVersionCode = providers.gradleProperty('VERSION_CODE')
+        .getOrElse('1')
+        .toInteger()
+
+def ciVersionName = providers.gradleProperty('VERSION_NAME')
+        .getOrElse('1.0.0')
+        .toString()
+
+if (ciVersionCode < 1) {
+    throw new GradleException("VERSION_CODE must be a positive integer; received: ${ciVersionCode}")
+}
+
 android {
     namespace 'com.fulkumari.procvbuilder'
     compileSdk 35
@@ -12,18 +25,16 @@ android {
         minSdk 23
         targetSdk 35
 
-        // CI provides a unique, increasing version for every release build.
-        versionCode (project.findProperty('VERSION_CODE') ?: '1').toInteger()
-        versionName (project.findProperty('VERSION_NAME') ?: '1.0.0')
+        // Unique, increasing version supplied by GitHub Actions.
+        versionCode = ciVersionCode
+        versionName = ciVersionName
     }
 
-    // Java 17 Configuration
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
 
-    // Kotlin 17 Configuration
     kotlinOptions {
         jvmTarget = '17'
     }
