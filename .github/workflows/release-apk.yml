@@ -1,91 +1,112 @@
 name: Build and Release APK
 
 on:
-  workflow_dispatch:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - '**'
+  workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
   build:
-    name: Build and Release APK
+    name: Build and Publish APK
     runs-on: ubuntu-latest
 
     steps:
-      # Checkout
+      # 1. Checkout Repository
       - name: Checkout Source
         uses: actions/checkout@v4
 
-      # Java 17
+      # 2. Setup Java 17
       - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      # Android SDK FIX
+      # 3. Setup Android SDK
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
-        with:
-          packages: 'platform-tools'
 
-      # Install SDK Packages
+      # 4. Install Android SDK Packages
       - name: Install SDK Packages
         run: |
+          yes | sdkmanager --licenses || true
           sdkmanager --install \
+            "platform-tools" \
             "platforms;android-35" \
-            "build-tools;35.0.0" \
-            "platform-tools"
+            "build-tools;35.0.0"
 
-      # Gradle 8.9
+      # 5. Setup Gradle
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
 
-      # Build APK
-      - name: Build Debug APK
+      # 6. Generate New Version
+      - name: Generate Version
+        id: version
+        shell: bash
         run: |
-          gradle --no-daemon clean assembleDebug
+          VERSION_CODE=$((GITHUB_RUN_NUMBER * 1000 + GITHUB_RUN_ATTEMPT))
+          VERSION_NAME="1.0.${GITHUB_RUN_NUMBER}.${GITHUB_RUN_ATTEMPT}"
+          RELEASE_TAG="v${VERSION_NAME}"
 
-      # Find APK
-      - name: Check APK
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$RELEASE_TAG" >> "$GITHUB_OUTPUT"
+
+      # 7. Build APK
+      - name: Build Android APK
+        run: |
+          chmod +x ./gradlew
+
+          ./gradlew --no-daemon clean assembleDebug \
+            -PVERSION_CODE=${{ steps.version.outputs.version_code }} \
+            -PVERSION_NAME=${{ steps.version.outputs.version_name }}
+
+      # 8. Prepare APK
+      - name: Prepare APK Files
+        shell: bash
         run: |
           mkdir -p release
 
-          APK=$(find . -path "*/build/outputs/apk/*/*.apk" \
-            -type f | head -n 1)
+          APK=$(find app/build/outputs/apk/debug \
+            -type f -name '*.apk' | head -n 1)
 
           if [ -z "$APK" ]; then
-            echo "APK NOT FOUND!"
+            echo "ERROR: APK not found!"
             exit 1
           fi
 
-          cp "$APK" release/Pro-CV-Builder.apk
+          cp "$APK" \
+            "release/Pro-CV-Builder-${{ steps.version.outputs.version_name }}.apk"
+
+          cp "$APK" "release/Pro-CV-Builder-latest.apk"
 
           ls -lh release/
 
-      # Generate Release Tag
-      - name: Generate Release Tag
-        id: tag
-        run: |
-          echo "tag=v1.0.${GITHUB_RUN_NUMBER}" >> $GITHUB_OUTPUT
-
-      # Publish Release
+      # 9. Publish GitHub Release
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.tag.outputs.tag }}
+          tag_name: ${{ steps.version.outputs.release_tag }}
           target_commitish: ${{ github.sha }}
-          name: Pro CV Builder ${{ steps.tag.outputs.tag }}
+          name: Pro CV Builder ${{ steps.version.outputs.release_tag }}
           body: |
-            Pro CV Builder Android App
+            New Automatic Pro CV Builder APK.
 
-            Release APK
-          files: release/Pro-CV-Builder.apk
+            Version: ${{ steps.version.outputs.version_name }}
+            Version Code: ${{ steps.version.outputs.version_code }}
+
+            Build Number: ${{ github.run_number }}
+            Commit: ${{ github.sha }}
+
+            Automatically generated APK.
+          files: |
+            release/Pro-CV-Builder-${{ steps.version.outputs.version_name }}.apk
+            release/Pro-CV-Builder-latest.apk
           make_latest: true
           draft: false
           prerelease: false
+          fail_on_unmatched_files: true
