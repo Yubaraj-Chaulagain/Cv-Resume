@@ -732,17 +732,20 @@ function populateWorkDescriptions(index) {
   const box = document.getElementById(`jobDescChoices${index}`);
   if (!box) return;
   box.innerHTML = "";
-  if (!category) { box.innerHTML = '<small>Select a job category to view 40 descriptions.</small>'; return; }
+  if (!category) { box.innerHTML = '<small>Select a job title to view work descriptions.</small>'; return; }
+  if (category === '__custom__') { box.innerHTML = '<small>Custom job selected. Enter your own work description in the Description box above.</small>'; return; }
   const items = getFortyDescriptions(category);
   box.innerHTML = items.map((item, n) => `<label class="job-desc-option" style="display:block;margin:5px 0;font-size:13px"><input type="checkbox" class="job-desc-check-${index}" value="${escapeHTML(item)}"> ${n+1}. ${escapeHTML(item)}</label>`).join("");
+}
+function getWorkJobTitle(index) {
+  const selected = (document.getElementById(`jobCategory${index}`)?.value || '').trim();
+  if (selected === '__custom__') return (document.getElementById(`customJobTitle${index}`)?.value || '').trim();
+  return selected;
 }
 function getAllTradeCategories() {
   const values = [];
   for (let i = 1; i <= workCount; i++) {
-    const category = (document.getElementById(`jobCategory${i}`)?.value || '').trim();
-    const title = (document.getElementById(`job${i}`)?.value || '').trim();
-    // Prefer the actual job title shown in Work History; fall back to the selected category.
-    const chosen = title || category;
+    const chosen = getWorkJobTitle(i);
     if (chosen && !values.some(x => x.toLowerCase() === chosen.toLowerCase())) values.push(chosen);
   }
   return values;
@@ -771,89 +774,96 @@ function getEffectiveProfessionalSummary() {
 
 function generateWorkContent(index) {
   const category = document.getElementById(`jobCategory${index}`)?.value || "";
-  const selected = [...document.querySelectorAll(`.job-desc-check-${index}:checked`)].map(x => x.value);
-  if (!category) { alert("Please select a job category first."); return; }
-  if (!selected.length) { alert("Please select at least one work description."); return; }
-  const desc = document.getElementById(`desc${index}`);
-  if (desc) desc.value = selected.join("\n");
-  const jobTitle = document.getElementById(`job${index}`);
-  if (jobTitle && !jobTitle.value.trim()) jobTitle.value = category;
-  const skills = jobSkillMap[category] || [];
-  const currentSkills = document.getElementById("skills");
-  const mergedSkills = [...new Set((currentSkills.value || "").split(/[\n,]+/).map(x=>x.trim()).filter(Boolean).concat(skills))];
-  currentSkills.value = mergedSkills.join("\n");
+  const title = getWorkJobTitle(index);
+  if (!category || (category === '__custom__' && !title)) {
+    alert("Please select a job title or choose Custom and enter your job title."); return;
+  }
+  let selected = [];
+  if (category === '__custom__') {
+    const manual = document.getElementById(`desc${index}`)?.value || '';
+    selected = manual.split(/\n+/).map(x => x.trim()).filter(Boolean);
+    if (!selected.length) { alert("For a custom job title, please enter the work description first."); return; }
+  } else {
+    selected = [...document.querySelectorAll(`.job-desc-check-${index}:checked`)].map(x => x.value);
+    if (!selected.length) { alert("Please select at least one work description."); return; }
+    const desc = document.getElementById(`desc${index}`);
+    if (desc) desc.value = selected.join("\n");
+    const skills = jobSkillMap[category] || [];
+    const currentSkills = document.getElementById("skills");
+    const mergedSkills = [...new Set((currentSkills.value || "").split(/[\n,]+/).map(x=>x.trim()).filter(Boolean).concat(skills))];
+    currentSkills.value = mergedSkills.join("\n");
+  }
   const responsibilityText = selected.map(x => x.replace(/^(Performed|Responsible for|Assisted with|Handled) /, "")).join("\n");
   const resp = document.getElementById("Responsbiliti");
   const prior = (resp.value || "").trim();
   resp.value = [...new Set((prior ? prior.split("\n") : []).concat(responsibilityText.split("\n")))].join("\n");
   const summary = document.getElementById("summary");
-  // Keep one combined paragraph for every trade entered in Work History.
   summary.value = buildCombinedProfessionalSummary();
-  alert("Work description, combined professional summary, skills and responsibilities have been updated.");
+  alert("Work history, combined professional summary and responsibilities have been updated.");
 }
 
 /* =====================================================
    ADD WORK
 ===================================================== */
 
-function addWork(){
-
+function addWork(existingJobTitle = ""){
     workCount++;
-
-    const div =
-        document.createElement("div");
-
-    div.className =
-        "workBox";
-
+    const index = workCount;
+    const div = document.createElement("div");
+    div.className = "workBox";
+    const options = Object.keys(offlineJobLibrary).map(x => `<option value="${escapeHTML(x)}">${escapeHTML(x)}</option>`).join("");
     div.innerHTML = `
-
-        <strong>
-            Work Experience ${workCount}
-        </strong>
-
-        <input
-            placeholder="Job Title"
-            id="job${workCount}">
-
-        <input
-            placeholder="Company"
-            id="company${workCount}">
-
-        <input
-            placeholder="Start Date"
-            id="start${workCount}">
-
-        <input
-            placeholder="End Date"
-            id="end${workCount}">
-
-        <input
-            placeholder="Address"
-            id="address${workCount}">
-
-        <textarea
-            placeholder="Description"
-            id="desc${workCount}">
-        </textarea>
-
-        <label><b>Job Category (offline library)</b></label>
-        <select id="jobCategory${workCount}" onchange="populateWorkDescriptions(${workCount})">
-            <option value="">Select Job Category</option>
-            ${Object.keys(offlineJobLibrary).map(x => `<option value="${x}">${x}</option>`).join("")}
+        <strong>Work Experience ${index}</strong>
+        <label for="jobCategory${index}"><b>Job Title</b></label>
+        <select id="jobCategory${index}" onchange="handleJobTitleChange(${index})">
+            <option value="">Select Job Title</option>
+            ${options}
+            <option value="__custom__">Custom (my job title is not listed)</option>
         </select>
-        <div style="max-height:220px;overflow:auto;border:1px solid #ccc;border-radius:8px;padding:8px;margin:8px 0" id="jobDescChoices${workCount}">
-            <small>Select a job category to view 40 descriptions.</small>
+        <input id="customJobTitle${index}" placeholder="Enter your custom job title" style="display:none" oninput="refreshCombinedSummary()">
+        <input placeholder="Company" id="company${index}">
+        <input placeholder="Start Date" id="start${index}">
+        <input placeholder="End Date" id="end${index}">
+        <input placeholder="Address" id="address${index}">
+        <textarea placeholder="Description" id="desc${index}"></textarea>
+        <label><b>Work Description (offline library)</b></label>
+        <div style="max-height:220px;overflow:auto;border:1px solid #ccc;border-radius:8px;padding:8px;margin:8px 0" id="jobDescChoices${index}">
+            <small>Select a job title to view its work descriptions. For Custom, type your own description above.</small>
         </div>
-        <button type="button" onclick="generateWorkContent(${workCount})">Generate Summary + Skills + Responsibilities</button>
-
+        <button type="button" onclick="generateWorkContent(${index})">Generate Summary + Skills + Responsibilities</button>
     `;
-
-    document
-        .getElementById("workContainer")
-        .appendChild(div);
-
+    document.getElementById("workContainer").appendChild(div);
+    if (existingJobTitle) setWorkJobTitle(index, existingJobTitle);
 }
+function handleJobTitleChange(index) {
+  const selected = document.getElementById(`jobCategory${index}`)?.value || '';
+  const custom = document.getElementById(`customJobTitle${index}`);
+  if (custom) {
+    custom.style.display = selected === '__custom__' ? 'block' : 'none';
+    if (selected !== '__custom__') custom.value = '';
+  }
+  populateWorkDescriptions(index);
+  refreshCombinedSummary();
+}
+function setWorkJobTitle(index, title) {
+  const select = document.getElementById(`jobCategory${index}`);
+  if (!select) return;
+  const exists = [...select.options].some(option => option.value === title);
+  if (exists) {
+    select.value = title;
+    handleJobTitleChange(index);
+  } else if (title) {
+    select.value = '__custom__';
+    handleJobTitleChange(index);
+    const custom = document.getElementById(`customJobTitle${index}`);
+    if (custom) custom.value = title;
+  }
+}
+function refreshCombinedSummary() {
+  const summary = document.getElementById('summary');
+  if (summary && summary.dataset.autogenerated === 'true') summary.value = buildCombinedProfessionalSummary();
+}
+
 
 
 /* =====================================================
@@ -870,10 +880,7 @@ function collectWorks(){
         i++
     ){
 
-        let job =
-            document.getElementById(
-                "job" + i
-            )?.value || "";
+        let job = getWorkJobTitle(i);
 
         let company =
             document.getElementById(
@@ -1151,10 +1158,7 @@ function gen(){
         i++
     ){
 
-        let job =
-            document.getElementById(
-                "job" + i
-            )?.value || "";
+        let job = getWorkJobTitle(i);
 
         let company =
             document.getElementById(
@@ -1724,13 +1728,7 @@ function fillForm(d){
         d.works.forEach(
             function(w){
 
-                addWork();
-
-
-                document.getElementById(
-                    "job" + workCount
-                ).value =
-                    w.job || "";
+                addWork(w.job || "");
 
 
                 document.getElementById(
@@ -3013,7 +3011,7 @@ function buildClassicResumeHTML(){
     const workItems = [];
     const tradeNames = [];
     for(let i=1;i<=workCount;i++){
-        const job=val('job'+i), company=val('company'+i), start=val('start'+i), end=val('end'+i), address=val('address'+i), desc=val('desc'+i);
+        const job=getWorkJobTitle(i), company=val('company'+i), start=val('start'+i), end=val('end'+i), address=val('address'+i), desc=val('desc'+i);
         if(job || company || desc){
             if(job && !tradeNames.some(x=>x.toLowerCase()===job.toLowerCase())) tradeNames.push(job);
             workItems.push({job,company,start,end,address,desc});
